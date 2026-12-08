@@ -2079,7 +2079,17 @@ Semver installed_vendor_version(const std::string& vendor)
     // to an invalid version on a file that is not there, and a cache-only vendor
     // never has one.
     const Semver from_json  = boost::filesystem::exists(json) ? get_version_from_json(json.string()) : Semver();
-    const Semver from_cache = VendorCacheFile::usable_version((dir / (vendor + ".opc")).string(), vendor);
+    const std::string cache = (dir / (vendor + ".opc")).string();
+    // A cache stamped no newer than the profile cannot change the answer: whole,
+    // it covers the profile only at that same version, and torn it covers
+    // nothing. The kilobyte peek tells, without reading and checksumming a body
+    // the load is about to read again.
+    if (from_json.valid()) {
+        const auto stamp = Semver::parse(VendorCacheFile::peek_version(cache, vendor));
+        if (stamp && *stamp <= from_json)
+            return from_json;
+    }
+    const Semver from_cache = VendorCacheFile::usable_version(cache, vendor);
     // Whichever form a load would serve.
     return cache_covers(from_cache, from_json) ? from_cache : from_json;
 }

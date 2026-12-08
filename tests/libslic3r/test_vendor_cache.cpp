@@ -1800,6 +1800,30 @@ TEST_CASE("a profile newer than the cache beside it is the installed version", "
     CHECK(installed_vendor_version("Both") == Semver(3, 0, 0));
 }
 
+TEST_CASE("a damaged cache beside a profile leaves the profile's version installed", "[VendorCache]")
+{
+    InstallDirs dirs;
+
+    // At the profile's version, where the stamp alone settles the answer, and
+    // ahead of it, where the stamp would win if the body were not checked.
+    const std::string stamp  = GENERATE(std::string("2.0.0"), std::string("3.0.0"));
+    const int         damage = GENERATE(0, 1, 2);
+    CAPTURE(stamp, damage);
+
+    write_vendor_json(dirs.system, "Both", "2.0.0");
+    const std::string cache = (dirs.system / "Both.opc").string();
+    REQUIRE(save_one_vendor(cache, one_vendor("Both"), "Both", stamp));
+    if (damage == 1)
+        // Past the stamps, so only the CRC catches it.
+        corrupt_blob_byte(cache, std::streamoff(fs::file_size(cache)) - 4);
+    else if (damage == 2)
+        fs::resize_file(cache, fs::file_size(cache) - 4);
+
+    const Semver expected = damage == 0 ? *Semver::parse(stamp) : Semver(2, 0, 0);
+    CHECK(installed_vendor_version("Both") == expected);
+    CHECK(is_vendor_installed("Both"));
+}
+
 TEST_CASE("a header claiming more body than the file holds is rejected", "[VendorCache]")
 {
     TempDir tmp;

@@ -1085,15 +1085,17 @@ void PresetUpdater::priv::check_installed_vendor_profiles() const
     // instead of the raw profile JSONs, by its cache alone.
     for (const std::string &vendor_name : vendor_names_in(rsrc_path)) {
         const auto is_vendor_enabled = is_vendor_wanted(enabled_vendors, {}, vendor_name);
-        if (is_vendor_installed(vendor_name)) {
+        // Orca: a vendor installed as a preset cache has no profile
+        // beside it; the version it was installed at is in the cache.
+        // Read first: a valid version is an installation already, and asking
+        // is_vendor_installed as well would checksum a cache-only vendor twice.
+        const Semver vendor_ver = installed_vendor_version(vendor_name);
+        if (vendor_ver.valid() || is_vendor_installed(vendor_name)) {
             if (is_vendor_enabled) {
                 // Orca: whichever form of the vendor resources ships at the newer
                 // version is the one installing lays down, and the one to judge
                 // what is installed against.
                 Semver resource_ver = resource_vendor_version(vendor_name);
-                // Orca: a vendor installed as a preset cache has no profile
-                // beside it; the version it was installed at is in the cache.
-                Semver vendor_ver = installed_vendor_version(vendor_name);
 
                 if (vendor_ver < resource_ver) {
                     BOOST_LOG_TRIVIAL(info) << "[Orca Updater]:found vendor " << vendor_name << " newer version "
