@@ -334,6 +334,42 @@ TEST_CASE("Objects share slices only when their height ranges are the same", "[P
     }
 }
 
+// Arrange rebuilds the rotation of every instance it places, so an object and its copy end up with matrices that
+// differ in their last bits.
+TEST_CASE("Objects whose transformations differ only by rounding noise share slices", "[Print][Regression]")
+{
+    DynamicPrintConfig config = DynamicPrintConfig::full_print_config();
+    config.set_deserialize_strict({
+        { "layer_height",               0.2 },
+        { "initial_layer_print_height", 0.2 },
+    });
+
+    Print print;
+    Model model;
+    init_print({cube(20)}, print, model, config);
+    ModelObject *object_a = model.objects.front();
+    // add_object() gives the copy extruder 1, and objects only share slices when their configs match.
+    object_a->config.set_key_value("extruder", new ConfigOptionInt(1));
+    ModelObject *object_b = model.add_object(*object_a); // shares object_a's mesh
+    ModelInstance *instance_b = object_b->instances.front();
+    Transform3d noisy = instance_b->get_matrix();
+    noisy(0, 1) += 1e-15;
+    noisy(1, 0) -= 1e-15;
+    noisy.translation() += Vec3d(40., 0., 0.);
+    instance_b->set_transformation(noisy);
+
+    print.apply(model, config);
+    print.process();
+    REQUIRE(print.objects().size() == 2);
+    const PrintObject *print_a = print.objects()[0];
+    const PrintObject *print_b = print.objects()[1];
+    REQUIRE(print_b->model_object()->id() == object_b->id()); // Print slices its own copy of the model
+    // What makes the objects differ, otherwise the check below would not test anything.
+    REQUIRE(print_a->trafo().matrix() != print_b->trafo().matrix());
+    CHECK(print_a->get_shared_object() == nullptr);
+    CHECK(print_b->get_shared_object() == print_a);
+}
+
 TEST_CASE("Objects whose center offsets differ do not share slices", "[Print][Regression]")
 {
     DynamicPrintConfig config = DynamicPrintConfig::full_print_config();

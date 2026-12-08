@@ -3622,7 +3622,10 @@ void Print::process(long long *time_cost_with_cache, bool use_cache)
 
     //add the print_object share check logic
     auto is_print_object_the_same = [](const PrintObject* object1, const PrintObject* object2) -> bool{
-        if (object1->trafo().matrix() != object2->trafo().matrix())
+        // Arrange rebuilds each instance's rotation from Euler angles, which leaves noise in the last bits, so an object
+        // and its copy rarely have bitwise equal matrices. A difference within the default precision moves the slices by
+        // far less than one scaled unit.
+        if (!object1->trafo().matrix().isApprox(object2->trafo().matrix()))
             return false;
         // Layers are stored relative to center_offset(), which comes from the first instance of each ModelObject, so it
         // can differ between objects with the same trafo. Sharing the layers would then print the object in the wrong place.
