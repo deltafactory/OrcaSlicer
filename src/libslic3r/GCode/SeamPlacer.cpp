@@ -2325,6 +2325,14 @@ void SeamPlacer::init(const Print &print, std::function<void(void)> throw_if_can
         object.precise_seam_weak_volumes,
         object.seam_data->has_precise_seam_strong_volumes,
         po->model_object());
+    // An object identical to an earlier one (PrintObject::get_shared_object()) prints that object's layers, and
+    // place_seam() looks the seams up by the object owning the layer: seams of its own would never be read.
+    // With Precise Seam modifiers it is still processed, as their warnings name the modifiers of every object.
+    if (po->layer_count() > 0 && po->get_layer(0)->object() != po &&
+        object.precise_seam_strong_volumes.empty() && object.precise_seam_weak_volumes.empty()) {
+      objects.pop_back();
+      continue;
+    }
     // Workers only set the usage flags. Several print objects of one model object share volumes, and
     // try_emplace keeps what earlier ones recorded.
     for (const ModelVolume* vol : object.precise_seam_strong_volumes)
