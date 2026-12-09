@@ -356,7 +356,7 @@ TEST_CASE("Objects whose transformations differ only by rounding noise share sli
     noisy(0, 1) += 1e-15;
     noisy(1, 0) -= 1e-15;
     noisy.translation() += Vec3d(40., 0., 0.);
-    instance_b->set_transformation(noisy);
+    instance_b->set_transformation(Geometry::Transformation(noisy));
 
     print.apply(model, config);
     print.process();
