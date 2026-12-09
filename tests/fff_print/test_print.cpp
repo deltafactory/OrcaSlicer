@@ -344,9 +344,15 @@ TEST_CASE("Objects whose transformations differ only by rounding noise share sli
         { "initial_layer_print_height", 0.2 },
     });
 
+    // Centered on its origin, as the app centers every object it loads. center_offset() truncates the center to whole
+    // scaled units, so a center at another round number, such as the 10 mm of a cube from the origin, can lose one unit
+    // to the noise.
+    TriangleMesh centered = cube(20);
+    centered.translate(-10.f, -10.f, -10.f);
+
     Print print;
     Model model;
-    init_print({cube(20)}, print, model, config);
+    init_print({centered}, print, model, config);
     ModelObject *object_a = model.objects.front();
     // add_object() gives the copy extruder 1, and objects only share slices when their configs match.
     object_a->config.set_key_value("extruder", new ConfigOptionInt(1));
