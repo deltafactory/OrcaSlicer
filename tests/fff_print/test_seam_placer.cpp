@@ -1621,3 +1621,39 @@ TEST_CASE("Seams are picked on every loop of every object when init() places sev
     REQUIRE(loops >= object_count);
     CHECK(picked == loops);
 }
+
+TEST_CASE("An object sharing another object's layers gets its seams from that object", "[SeamPlacer]")
+{
+    PipelineFixture fixture(false, 2.0f);
+    ModelObject *object_a = fixture.model.objects.front();
+    // add_object() gives the copy extruder 1, and objects only share layers when their configs match.
+    object_a->config.set_key_value("extruder", new ConfigOptionInt(1));
+    ModelObject *object_b = fixture.model.add_object(*object_a); // shares object_a's mesh
+    for (ModelInstance *instance : object_b->instances)
+        instance->set_offset(instance->get_offset() + Vec3d(40., 0., 0.));
+    fixture.print.apply(fixture.model, fixture.config);
+    fixture.print.process();
+    REQUIRE(fixture.print.objects().size() == 2);
+    PrintObject &owner  = *fixture.print.get_object(0);
+    PrintObject &sharer = *fixture.print.get_object(1);
+    REQUIRE(sharer.get_shared_object() == &owner);
+    REQUIRE_FALSE(owner.layers().empty());
+    REQUIRE(sharer.layers() == owner.layers());
+    set_loop_on_every_layer(owner, [&](size_t) {
+        return fixture.points_in_layer(owner, {{0, 0}, {20, 0}, {20, 20}, {0, 20}});
+    });
+
+    SeamPlacer placer;
+    placer.init(fixture.print, [] {});
+
+    // The seams are computed once, for the object owning the layers.
+    CHECK(placer.m_seam_per_object.at(&owner).layers.size() == owner.layers().size());
+    CHECK(placer.m_seam_per_object.at(&sharer).layers.empty());
+    // The sharing object's layers are placed from them.
+    const std::vector<Vec2d> expected = placed_seams(placer, owner);
+    const std::vector<Vec2d> actual   = placed_seams(placer, sharer);
+    REQUIRE(actual.size() == sharer.layers().size());
+    REQUIRE(actual.size() == expected.size());
+    for (size_t i = 0; i < actual.size(); ++i)
+        CHECK_THAT((actual[i] - expected[i]).norm(), Catch::Matchers::WithinAbs(0.0, 1e-6));
+}
