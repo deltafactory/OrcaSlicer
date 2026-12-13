@@ -89,25 +89,6 @@ struct ExtrusionLine
 
     ExtrusionLine(const size_t inset_idx, const bool is_odd);
     ExtrusionLine() : inset_idx(-1), is_odd(true), is_closed(false) {}
-    ExtrusionLine(const ExtrusionLine &other) : inset_idx(other.inset_idx), is_odd(other.is_odd), is_closed(other.is_closed), junctions(other.junctions) {}
-
-    ExtrusionLine &operator=(ExtrusionLine &&other)
-    {
-        junctions = std::move(other.junctions);
-        inset_idx = other.inset_idx;
-        is_odd    = other.is_odd;
-        is_closed = other.is_closed;
-        return *this;
-    }
-
-    ExtrusionLine &operator=(const ExtrusionLine &other)
-    {
-        junctions = other.junctions;
-        inset_idx = other.inset_idx;
-        is_odd    = other.is_odd;
-        is_closed = other.is_closed;
-        return *this;
-    }
 
     std::vector<ExtrusionJunction>::const_iterator begin() const { return junctions.begin(); }
     std::vector<ExtrusionJunction>::const_iterator end() const { return junctions.end(); }

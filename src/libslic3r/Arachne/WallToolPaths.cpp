@@ -521,6 +521,7 @@ const std::vector<VariableWidthLines> &WallToolPaths::generate()
 
     if (area(prepared_outline) <= 0) {
         assert(toolpaths.empty());
+        toolpaths_generated = true;
         return toolpaths;
     }
 
@@ -651,7 +652,7 @@ void WallToolPaths::stitchToolPaths(std::vector<VariableWidthLines> &toolpaths, 
             }
         }
 #endif // ARACHNE_STITCH_PATCH_DEBUG
-        wall_lines = stitched_polylines; // replace input toolpaths with stitched polylines
+        wall_lines = std::move(stitched_polylines);
 
         for (ExtrusionLine& wall_polygon : closed_polygons)
         {
@@ -741,10 +742,8 @@ void WallToolPaths::separateOutInnerContour()
     //We'll remove all 0-width paths from the original toolpaths and store them separately as polygons.
     std::vector<VariableWidthLines> actual_toolpaths;
     actual_toolpaths.reserve(toolpaths.size()); //A bit too much, but the correct order of magnitude.
-    std::vector<VariableWidthLines> contour_paths;
-    contour_paths.reserve(toolpaths.size() / inset_count);
     inner_contour.clear();
-    for (const VariableWidthLines &inset : toolpaths) {
+    for (VariableWidthLines &inset : toolpaths) {
         if (inset.empty())
             continue;
         bool is_contour = false;
@@ -771,7 +770,7 @@ void WallToolPaths::separateOutInnerContour()
                     inner_contour.emplace_back(line.toPolygon());
             }
         } else {
-            actual_toolpaths.emplace_back(inset);
+            actual_toolpaths.emplace_back(std::move(inset));
         }
     }
     if (!actual_toolpaths.empty())

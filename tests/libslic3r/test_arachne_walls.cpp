@@ -51,6 +51,20 @@
 using namespace Slic3r;
 using namespace Slic3r::Arachne;
 
+TEST_CASE("Moving an Arachne wall transfers its junction storage", "[Arachne][Regression]")
+{
+    ExtrusionLine wall(2, false);
+    wall.junctions.emplace_back(Point(0, 0), 400000, 2);
+    wall.junctions.emplace_back(Point(1000000, 0), 400000, 2);
+    const auto* junctions = wall.junctions.data();
+
+    VariableWidthLines walls;
+    walls.emplace_back(std::move(wall));
+    CHECK(walls.front().junctions.data() == junctions);
+    CHECK(walls.front().inset_idx == 2);
+    CHECK_FALSE(walls.front().is_odd);
+}
+
 namespace {
 
 // Represents a segment with direction-independent comparison

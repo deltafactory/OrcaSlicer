@@ -142,11 +142,8 @@ void FillConcentric::_fill_surface_single(const FillParams& params,
 
         Arachne::WallToolPaths wallToolPaths(polygons, min_spacing, min_spacing, loops_count, 0, params.layer_height, input_params);
 
-        std::vector<Arachne::VariableWidthLines>    loops = wallToolPaths.getToolPaths();
         std::vector<const Arachne::ExtrusionLine*> all_extrusions;
-        for (Arachne::VariableWidthLines& loop : loops) {
-            if (loop.empty())
-                continue;
+        for (const Arachne::VariableWidthLines& loop : wallToolPaths.getToolPaths()) {
             for (const Arachne::ExtrusionLine& wall : loop)
                 all_extrusions.emplace_back(&wall);
         }

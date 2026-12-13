@@ -378,14 +378,13 @@ void FillSpiralInset::_fill_surface_single(const FillParams& params,
     input_params.wall_distribution_count       = 1;
 
     Arachne::WallToolPaths wallToolPaths(polygons, min_spacing, min_spacing, loops_count, 0, params.layer_height, input_params);
-    std::vector<Arachne::VariableWidthLines> walls_by_inset = wallToolPaths.getToolPaths();
 
     // Open walls are the thin features Arachne fits between the closed ones. They cannot join a
     // spiral, so they go out as they are; leaving them behind is what would put the gaps back.
     std::vector<const Arachne::ExtrusionLine*> walls;
     Polygons                                   wall_outlines;
     ThickPolylines                             open_walls;
-    for (const Arachne::VariableWidthLines& inset : walls_by_inset)
+    for (const Arachne::VariableWidthLines& inset : wallToolPaths.getToolPaths())
         for (const Arachne::ExtrusionLine& wall : inset) {
             if (wall.empty())
                 continue;
