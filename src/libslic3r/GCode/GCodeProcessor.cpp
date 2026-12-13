@@ -402,6 +402,7 @@ void GCodeProcessor::TimeMachine::reset()
     gcode_time.reset();
     blocks = std::vector<TimeBlock>();
     g1_times_cache = std::vector<G1LinesCacheItem>();
+    actual_speed_moves = std::vector<ActualSpeedMove>();
     first_layer_time = 0.0f;
     prepare_time = 0.0f;
     m_additional_time_buffer.clear();
@@ -8271,14 +8272,13 @@ void GCodeProcessor::process_filaments(CustomGCode::Type code)
 
 void GCodeProcessor::calculate_time(GCodeProcessorResult& result, size_t keep_last_n_blocks, float additional_time, EMoveType target_move_type, bool is_final)
 {
-    // calculate times
-    std::vector<TimeMachine::ActualSpeedMove> actual_speed_moves;
+    // Only normal mode emits preview moves. Reuse its buffer across planner batches.
+    auto& actual_speed_moves = m_time_processor.machines[static_cast<size_t>(PrintEstimatedStatistics::ETimeMode::Normal)].actual_speed_moves;
+    actual_speed_moves.clear();
     for (size_t i = 0; i < static_cast<size_t>(PrintEstimatedStatistics::ETimeMode::Count); ++i) {
         TimeMachine& machine = m_time_processor.machines[i];
         machine.klipper = m_flavor == gcfKlipper;
         machine.calculate_time(m_result, static_cast<PrintEstimatedStatistics::ETimeMode>(i), keep_last_n_blocks, additional_time, target_move_type, is_final);
-        if (static_cast<PrintEstimatedStatistics::ETimeMode>(i) == PrintEstimatedStatistics::ETimeMode::Normal)
-            actual_speed_moves = std::move(machine.actual_speed_moves);
     }
 
     // actual_speed_moves holds, per block in move order, the moves to insert before the block's move and then an
@@ -8304,14 +8304,13 @@ void GCodeProcessor::calculate_time(GCodeProcessorResult& result, size_t keep_la
         }
         group_start = i + 1;
     }
-    actual_speed_moves.erase(actual_speed_moves.begin() + kept, actual_speed_moves.end());
 
     // Walks the blocks back to front, so each shifted move is moved once, into its final slot.
     size_t read  = moves.size(); // one past the last move not yet placed
     moves.resize(moves.size() + inserted_actual_speed_moves_count);
     size_t write = moves.size(); // one past the last free slot
     m_actual_speed_id_map.clear();
-    size_t entry = actual_speed_moves.size();
+    size_t entry = kept;
     while (entry > 0) {
         const unsigned int block_id = actual_speed_moves[--entry].move_id;
         assert(block_id < read);
